@@ -126,23 +126,19 @@ function BrowserSection({
 
       {/* Workspace Cards */}
       {(!mounted || !isCollapsed) && (
-        <div className="flex flex-col gap-6">
-          {expandedWorkspaces.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1500px]:grid-cols-5 2xl:grid-cols-5 gap-gutter items-start">
-              {expandedWorkspaces.map((wsItem, wsIndex) => (
-                <ZenSidebarView
-                  key={wsItem.id}
-                  workspaceItem={wsItem}
-                  cardIndex={wsIndex}
-                  searchQuery={searchQuery}
-                  onOpenExternal={onOpenExternal}
-                  forceCollapsed={false}
-                  onToggleCollapse={(c) => toggleWorkspace(wsItem.id, c)}
-                  forceMounted={workspacesMounted}
-                />
-              ))}
-            </div>
-          )}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1500px]:grid-cols-5 2xl:grid-cols-5 gap-gutter items-start">
+          {expandedWorkspaces.map((wsItem, wsIndex) => (
+            <ZenSidebarView
+              key={wsItem.id}
+              workspaceItem={wsItem}
+              cardIndex={wsIndex}
+              searchQuery={searchQuery}
+              onOpenExternal={onOpenExternal}
+              forceCollapsed={false}
+              onToggleCollapse={(c) => toggleWorkspace(wsItem.id, c)}
+              forceMounted={workspacesMounted}
+            />
+          ))}
 
           {collapsedWorkspaces.length > 0 && (
             <div className="flex flex-col gap-2">
@@ -150,7 +146,7 @@ function BrowserSection({
                 <ZenSidebarView
                   key={wsItem.id}
                   workspaceItem={wsItem}
-                  cardIndex={wsIndex} // keep original index if needed, or pass new ones?
+                  cardIndex={expandedWorkspaces.length + wsIndex}
                   searchQuery={searchQuery}
                   onOpenExternal={onOpenExternal}
                   forceCollapsed={true}
