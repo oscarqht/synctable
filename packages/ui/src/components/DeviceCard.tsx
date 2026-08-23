@@ -33,6 +33,9 @@ function BrowserSection({
   browserLastUpdateTime,
   searchQuery,
   onOpenExternal,
+  isCollapsed,
+  toggle,
+  mounted
 }: {
   deviceName: string;
   browserName: string;
@@ -40,18 +43,19 @@ function BrowserSection({
   browserLastUpdateTime: string;
   searchQuery: string;
   onOpenExternal?: (url: string) => void;
+  isCollapsed: boolean;
+  toggle: () => void;
+  mounted: boolean;
 }) {
-  const collapseKey = `synctable_collapse_browser_${deviceName}_${browserName}`;
-  const { isCollapsed, toggle, mounted } = usePersistentCollapse(collapseKey, false);
-
   const workspaces = browserTrees.flatMap(extractWorkspacesFromRoot);
   if (workspaces.length === 0) return null;
 
   return (
-    <div className="space-y-6">
+    <div className={isCollapsed ? "" : "space-y-6"}>
       {/* Section Title */}
       <div
-        className="flex justify-between items-end border-b border-surface-container-high pb-4 cursor-pointer select-none group"
+        className={`flex justify-between items-end ${isCollapsed ? 'py-3 bg-surface-container-lowest rounded-lg border border-surface-variant px-4' : 'border-b border-surface-container-high pb-4'} cursor-pointer select-none group`}
+
         onClick={toggle}
       >
         <div className="flex items-center gap-2">
@@ -111,6 +115,31 @@ export function DeviceCard({
 }: DeviceCardProps) {
   const collapseKey = `synctable_collapse_device_${deviceName}`;
   const { isCollapsed, toggle, mounted } = usePersistentCollapse(collapseKey, false);
+
+  const [browserCollapseStates, setBrowserCollapseStates] = useState<Record<string, boolean>>({});
+  const [browserMounted, setBrowserMounted] = useState(false);
+
+  useEffect(() => {
+    setBrowserMounted(true);
+    const initialStates: Record<string, boolean> = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(`synctable_collapse_browser_${deviceName}_`)) {
+        const browserName = key.replace(`synctable_collapse_browser_${deviceName}_`, '');
+        initialStates[browserName] = localStorage.getItem(key) === "true";
+      }
+    }
+    setBrowserCollapseStates(initialStates);
+  }, [deviceName]);
+
+  const toggleBrowser = (browserName: string) => {
+    setBrowserCollapseStates((prev) => {
+      const key = `synctable_collapse_browser_${deviceName}_${browserName}`;
+      const next = !prev[browserName];
+      localStorage.setItem(key, String(next));
+      return { ...prev, [browserName]: next };
+    });
+  };
 
   const filteredRoots = useMemo(() => {
     return trees.filter((node) => {
@@ -245,7 +274,7 @@ export function DeviceCard({
           </div>
         ) : (
           <div className="space-y-10">
-            {browserGroups.map(([browserName, browserTrees]) => {
+            {browserGroups.filter(([browserName]) => !browserCollapseStates[browserName]).map(([browserName, browserTrees]) => {
               const browserLastUpdateTime = getBrowserLastUpdateTime(browserTrees);
               return (
                 <BrowserSection
@@ -256,9 +285,34 @@ export function DeviceCard({
                   browserLastUpdateTime={browserLastUpdateTime}
                   searchQuery={searchQuery}
                   onOpenExternal={onOpenExternal}
+                  isCollapsed={browserCollapseStates[browserName] || false}
+                  toggle={() => toggleBrowser(browserName)}
+                  mounted={browserMounted}
                 />
               );
             })}
+
+            {browserGroups.filter(([browserName]) => browserCollapseStates[browserName]).length > 0 && (
+              <div className="flex flex-col gap-2">
+                {browserGroups.filter(([browserName]) => browserCollapseStates[browserName]).map(([browserName, browserTrees]) => {
+                  const browserLastUpdateTime = getBrowserLastUpdateTime(browserTrees);
+                  return (
+                    <BrowserSection
+                      key={browserName}
+                      deviceName={deviceName}
+                      browserName={browserName}
+                      browserTrees={browserTrees}
+                      browserLastUpdateTime={browserLastUpdateTime}
+                      searchQuery={searchQuery}
+                      onOpenExternal={onOpenExternal}
+                      isCollapsed={browserCollapseStates[browserName] || false}
+                      toggle={() => toggleBrowser(browserName)}
+                      mounted={browserMounted}
+                    />
+                  );
+                })}
+              </div>
+            )}
           </div>
         )
       )}

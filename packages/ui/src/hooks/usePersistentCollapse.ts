@@ -1,3 +1,5 @@
+"use client";
+
 import { useState, useEffect } from "react";
 
 export function usePersistentCollapse(key: string, defaultCollapsed: boolean = false) {
