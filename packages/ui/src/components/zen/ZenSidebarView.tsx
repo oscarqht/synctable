@@ -23,6 +23,9 @@ export interface ZenSidebarViewProps {
   alwaysShowActions?: boolean;
   cardIndex?: number;
   onOpenExternal?: (url: string) => void;
+  forceCollapsed?: boolean;
+  onToggleCollapse?: (collapsed: boolean) => void;
+  forceMounted?: boolean;
 }
 
 export function ZenSidebarView({
@@ -33,6 +36,9 @@ export function ZenSidebarView({
   alwaysShowActions = false,
   cardIndex = 0,
   onOpenExternal,
+  forceCollapsed,
+  onToggleCollapse,
+  forceMounted,
 }: ZenSidebarViewProps) {
   const [internalSearch, setInternalSearch] = useState("");
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
@@ -64,7 +70,18 @@ export function ZenSidebarView({
   }, [workspaceItem, rawRootNode]);
 
   const collapseKey = `synctable_collapse_workspace_${currentWorkspaceItem?.id || 'unknown'}`;
-  const { isCollapsed, toggle, mounted } = usePersistentCollapse(collapseKey, false);
+  const { isCollapsed: hookCollapsed, toggle: hookToggle, mounted: hookMounted } = usePersistentCollapse(collapseKey, false);
+
+  const isCollapsed = forceCollapsed !== undefined ? forceCollapsed : hookCollapsed;
+  const mounted = forceMounted !== undefined ? forceMounted : hookMounted;
+
+  const toggle = () => {
+    if (onToggleCollapse) {
+      onToggleCollapse(!isCollapsed);
+    } else {
+      hookToggle();
+    }
+  };
 
   const workspaceNode = currentWorkspaceItem?.node;
 

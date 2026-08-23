@@ -47,8 +47,48 @@ function BrowserSection({
   toggle: () => void;
   mounted: boolean;
 }) {
+  const [workspaceCollapseStates, setWorkspaceCollapseStates] = useState<Record<string, boolean>>({});
+  const [workspacesMounted, setWorkspacesMounted] = useState(false);
+
+  useEffect(() => {
+    setWorkspacesMounted(true);
+    const initialStates: Record<string, boolean> = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(`synctable_collapse_workspace_`)) {
+        const wsId = key.replace(`synctable_collapse_workspace_`, '');
+        initialStates[wsId] = localStorage.getItem(key) === "true";
+      }
+    }
+    setWorkspaceCollapseStates(initialStates);
+  }, []);
+
   const workspaces = browserTrees.flatMap(extractWorkspacesFromRoot);
   if (workspaces.length === 0) return null;
+
+  const toggleWorkspace = (wsId: string, nextCollapsed: boolean) => {
+    setWorkspaceCollapseStates(prev => {
+      const key = `synctable_collapse_workspace_${wsId}`;
+      localStorage.setItem(key, String(nextCollapsed));
+      return { ...prev, [wsId]: nextCollapsed };
+    });
+  };
+
+  const getWorkspaceLastUpdateTime = (wsItem: any) => {
+    return wsItem.node?.lastUpdateTime || wsItem.node?.snapshot_time || "";
+  };
+
+  // Partition workspaces into expanded and collapsed
+  const expandedWorkspaces = workspaces.filter(ws => !workspaceCollapseStates[ws.id]);
+
+  // Sort collapsed workspaces by last update time (descending)
+  const collapsedWorkspaces = workspaces
+    .filter(ws => workspaceCollapseStates[ws.id])
+    .sort((a, b) => {
+      const timeA = getWorkspaceLastUpdateTime(a);
+      const timeB = getWorkspaceLastUpdateTime(b);
+      return timeB.localeCompare(timeA);
+    });
 
   return (
     <div className={isCollapsed ? "" : "space-y-6"}>
@@ -84,18 +124,42 @@ function BrowserSection({
         )}
       </div>
 
-      {/* Workspace Cards Grid */}
+      {/* Workspace Cards */}
       {(!mounted || !isCollapsed) && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1500px]:grid-cols-5 2xl:grid-cols-5 gap-gutter items-start">
-          {workspaces.map((wsItem, wsIndex) => (
-            <ZenSidebarView
-              key={wsItem.id}
-              workspaceItem={wsItem}
-              cardIndex={wsIndex}
-              searchQuery={searchQuery}
-              onOpenExternal={onOpenExternal}
-            />
-          ))}
+        <div className="flex flex-col gap-6">
+          {expandedWorkspaces.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 min-[1500px]:grid-cols-5 2xl:grid-cols-5 gap-gutter items-start">
+              {expandedWorkspaces.map((wsItem, wsIndex) => (
+                <ZenSidebarView
+                  key={wsItem.id}
+                  workspaceItem={wsItem}
+                  cardIndex={wsIndex}
+                  searchQuery={searchQuery}
+                  onOpenExternal={onOpenExternal}
+                  forceCollapsed={false}
+                  onToggleCollapse={(c) => toggleWorkspace(wsItem.id, c)}
+                  forceMounted={workspacesMounted}
+                />
+              ))}
+            </div>
+          )}
+
+          {collapsedWorkspaces.length > 0 && (
+            <div className="flex flex-col gap-2">
+              {collapsedWorkspaces.map((wsItem, wsIndex) => (
+                <ZenSidebarView
+                  key={wsItem.id}
+                  workspaceItem={wsItem}
+                  cardIndex={wsIndex} // keep original index if needed, or pass new ones?
+                  searchQuery={searchQuery}
+                  onOpenExternal={onOpenExternal}
+                  forceCollapsed={true}
+                  onToggleCollapse={(c) => toggleWorkspace(wsItem.id, c)}
+                  forceMounted={workspacesMounted}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
